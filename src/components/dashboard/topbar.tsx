@@ -4,6 +4,7 @@ import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { Menu, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WorkerStatusBadge } from "./worker-status-badge";
 
 export function DashboardTopbar({
   clerkEnabled,
@@ -39,10 +40,7 @@ export function DashboardTopbar({
       </div>
 
       <div className="flex items-center gap-3">
-        <div className="hidden items-center gap-2 rounded-full border border-white/[0.07] bg-[#101015] px-3 py-1 font-mono text-[10px] text-[#a1a1aa] md:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#f59e0b]" />
-          Worker: M3 Pending
-        </div>
+        <WorkerStatusBadge />
 
         <Button size="sm" asChild>
           <Link href="/upload">

@@ -3,7 +3,7 @@ import { UploadSignRequestSchema } from "@clipforge/shared";
 import { requireAuthenticatedContext } from "@/modules/auth/session";
 import { assertWorkspaceUploadQuota } from "@/modules/videos/service";
 import { generateVideoUploadSignature } from "@/modules/videos/cloudinary";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceDistributedRateLimit } from "@/lib/rate-limit";
 import { handleApiError } from "@/lib/errors";
 
 export async function POST(req: NextRequest) {
@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     const ctx = await requireAuthenticatedContext();
 
     // Limit upload signature minting to 20 requests / minute per user
-    enforceRateLimit(`upload-sign:${ctx.user.id}`, 20, 60_000);
+    await enforceDistributedRateLimit(`upload-sign:${ctx.user.id}`, 20, 60_000);
 
     const json = await req.json();
     const input = UploadSignRequestSchema.parse(json);

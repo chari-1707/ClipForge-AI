@@ -379,6 +379,132 @@ export function isPublicIdScopedToWorkspace(
   );
 }
 
+export const CreateJobRequestSchema = z.object({
+  videoId: z.string().min(1, "videoId is required"),
+  type: JobTypeSchema,
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(8)
+    .max(160)
+    .regex(/^[a-zA-Z0-9:_-]+$/, "Invalid idempotency key")
+    .optional(),
+  config: z.record(z.string(), z.unknown()).default({}),
+});
+export type CreateJobRequest = z.infer<typeof CreateJobRequestSchema>;
+
+export const ListJobsQuerySchema = z.object({
+  videoId: z.string().min(1).optional(),
+  status: JobStatusSchema.optional(),
+  type: JobTypeSchema.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const WORKER_HEARTBEAT_KEY = "clipforge:worker:heartbeat";
+export const WORKER_HEARTBEAT_TTL_SECONDS = 45;
+
+export const WorkerHeartbeatSchema = z.object({
+  workerId: z.string(),
+  hostname: z.string(),
+  startedAt: z.string(),
+  updatedAt: z.string(),
+  queues: z.array(z.string()),
+  concurrencyFfmpeg: z.number().int().positive(),
+  concurrencyAi: z.number().int().positive(),
+  ffmpegVersion: z.string().nullable(),
+});
+export type WorkerHeartbeat = z.infer<typeof WorkerHeartbeatSchema>;
+
+export const JOB_RETRY_CONFIG = {
+  attempts: 3,
+  backoffDelayMs: 5_000,
+  removeOnCompleteCount: 200,
+  removeOnFailCount: 500,
+} as const;
+
+export const JOB_TIMEOUT_MS: Record<JobType, number> = {
+  METADATA_EXTRACTION: 60_000,
+  COMPRESSION: 20 * 60_000,
+  AUDIO_EXTRACTION: 5 * 60_000,
+  TRANSCRIPTION: 15 * 60_000,
+  TRANSLATION: 10 * 60_000,
+  SUMMARIZATION: 5 * 60_000,
+  EMBEDDING_GENERATION: 5 * 60_000,
+  SUBTITLE_BURN_IN: 20 * 60_000,
+  CLIP_EXTRACTION: 10 * 60_000,
+};
+
+export function getDefaultTasksForJobType(
+  type: JobType
+): ReadonlyArray<{ name: string; sequence: number }> {
+  switch (type) {
+    case "METADATA_EXTRACTION":
+      return [
+        { name: "download_source", sequence: 1 },
+        { name: "ffprobe_inspect", sequence: 2 },
+        { name: "persist_metadata", sequence: 3 },
+      ];
+    case "COMPRESSION":
+      return [
+        { name: "download_source", sequence: 1 },
+        { name: "ffmpeg_encode", sequence: 2 },
+        { name: "upload_output", sequence: 3 },
+        { name: "persist_metrics", sequence: 4 },
+      ];
+    case "AUDIO_EXTRACTION":
+      return [
+        { name: "download_source", sequence: 1 },
+        { name: "ffmpeg_extract_audio", sequence: 2 },
+        { name: "upload_audio", sequence: 3 },
+      ];
+    case "TRANSCRIPTION":
+      return [
+        { name: "prepare_audio", sequence: 1 },
+        { name: "stt_transcribe", sequence: 2 },
+        { name: "persist_transcript", sequence: 3 },
+      ];
+    case "TRANSLATION":
+      return [
+        { name: "batch_translate", sequence: 1 },
+        { name: "persist_subtitles", sequence: 2 },
+      ];
+    case "SUMMARIZATION":
+      return [
+        { name: "analyze_transcript", sequence: 1 },
+        { name: "persist_summary", sequence: 2 },
+      ];
+    case "EMBEDDING_GENERATION":
+      return [
+        { name: "chunk_transcript", sequence: 1 },
+        { name: "embed_chunks", sequence: 2 },
+        { name: "persist_vectors", sequence: 3 },
+      ];
+    case "SUBTITLE_BURN_IN":
+      return [
+        { name: "download_source", sequence: 1 },
+        { name: "ffmpeg_burn_subtitles", sequence: 2 },
+        { name: "upload_output", sequence: 3 },
+      ];
+    case "CLIP_EXTRACTION":
+      return [
+        { name: "download_source", sequence: 1 },
+        { name: "ffmpeg_cut_clip", sequence: 2 },
+        { name: "upload_clip", sequence: 3 },
+      ];
+  }
+}
+
+export function buildJobIdempotencyKey(
+  workspaceId: string,
+  videoId: string,
+  type: JobType,
+  fingerprint: string
+): string {
+  const safe = fingerprint.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "default";
+  return `${workspaceId}:${videoId}:${type}:${safe}`;
+}
+
 export const ApiErrorSchema = z.object({
   error: z.string(),
   code: z.string(),

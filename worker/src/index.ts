@@ -1,57 +1,110 @@
 import "dotenv/config";
 import http from "node:http";
-import { z } from "zod";
+import os from "node:os";
+import { randomBytes } from "node:crypto";
+import Redis from "ioredis";
+import { loadWorkerEnv } from "./config/env";
+import { detectFfmpegVersion, startHeartbeatLoop } from "./services/heartbeat";
+import { disconnectWorkerDb, getWorkerDb } from "./services/job-store";
+import { registerWorkers } from "./queues/register";
+import { logger } from "./utils/logger";
 
-const WorkerEnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  WORKER_HEALTH_PORT: z.coerce.number().int().min(1024).max(65535).default(8080),
-  WORKER_CONCURRENCY_FFMPEG: z.coerce.number().int().min(1).max(8).default(1),
-  WORKER_CONCURRENCY_AI: z.coerce.number().int().min(1).max(16).default(3),
-  WORKER_TEMP_DIR: z.string().default("/tmp/clipforge"),
-  REDIS_URL: z.string().optional(),
-  DATABASE_URL: z.string().optional(),
-});
+async function bootstrap() {
+  const env = loadWorkerEnv();
+  const startedAt = new Date().toISOString();
+  const workerId = `${os.hostname()}-${randomBytes(3).toString("hex")}`;
+  const ffmpegVersion = await detectFfmpegVersion();
 
-const env = WorkerEnvSchema.parse(process.env);
-const startedAt = new Date().toISOString();
+  let redis: Redis | null = null;
+  let stopHeartbeat: (() => Promise<void>) | null = null;
+  let workers: ReturnType<typeof registerWorkers> = [];
 
-const server = http.createServer((req, res) => {
-  if (req.url === "/health" || req.url === "/ready") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(
-      JSON.stringify({
-        status: "ok",
-        service: "clipforge-worker",
-        milestone: 1,
-        queuesConfigured: Boolean(env.REDIS_URL),
-        databaseConfigured: Boolean(env.DATABASE_URL),
-        startedAt,
-      })
-    );
-    return;
-  }
+  if (env.REDIS_URL && env.DATABASE_URL) {
+    redis = new Redis(env.REDIS_URL, {
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+      tls: env.REDIS_URL.startsWith("rediss://") ? {} : undefined,
+      retryStrategy: (times) => Math.min(times * 300, 3_000),
+    });
 
-  res.writeHead(404, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ error: "Not found" }));
-});
+    redis.on("error", (err) => {
+      logger.error("Worker Redis error", { error: err.message });
+    });
 
-server.listen(env.WORKER_HEALTH_PORT, () => {
-  console.log(
-    JSON.stringify({
-      level: "info",
-      service: "clipforge-worker",
-      message: "Worker stub listening (BullMQ processors arrive in Milestone 3)",
-      port: env.WORKER_HEALTH_PORT,
+    const db = getWorkerDb(env.DATABASE_URL);
+    workers = registerWorkers({
+      redis,
+      db,
+      tempDir: env.WORKER_TEMP_DIR,
       concurrencyFfmpeg: env.WORKER_CONCURRENCY_FFMPEG,
       concurrencyAi: env.WORKER_CONCURRENCY_AI,
-    })
-  );
+    });
+
+    stopHeartbeat = startHeartbeatLoop({
+      redis,
+      workerId,
+      startedAt,
+      concurrencyFfmpeg: env.WORKER_CONCURRENCY_FFMPEG,
+      concurrencyAi: env.WORKER_CONCURRENCY_AI,
+      ffmpegVersion,
+    });
+  } else {
+    logger.warn("REDIS_URL or DATABASE_URL missing — worker running in health-only mode");
+  }
+
+  const server = http.createServer((req, res) => {
+    if (req.url === "/health" || req.url === "/ready") {
+      const ready = Boolean(env.REDIS_URL && env.DATABASE_URL);
+      res.writeHead(ready ? 200 : 200, { "Content-Type": "application/json" });
+      res.end(
+        JSON.stringify({
+          status: ready ? "ok" : "standby",
+          service: "clipforge-worker",
+          workerId,
+          ffmpegVersion,
+          activeWorkers: workers.length,
+          queuesConfigured: Boolean(env.REDIS_URL),
+          databaseConfigured: Boolean(env.DATABASE_URL),
+          startedAt,
+        })
+      );
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Not found" }));
+  });
+
+  server.listen(env.WORKER_HEALTH_PORT, () => {
+    logger.info("ClipForge worker listening", {
+      workerId,
+      port: env.WORKER_HEALTH_PORT,
+      ffmpegVersion,
+      queuesActive: workers.length,
+    });
+  });
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info("Graceful shutdown initiated", { signal });
+
+    server.close();
+    if (stopHeartbeat) await stopHeartbeat();
+    await Promise.allSettled(workers.map((w) => w.close()));
+    if (redis) await redis.quit().catch(() => redis?.disconnect());
+    await disconnectWorkerDb();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => void shutdown("SIGINT"));
+  process.on("SIGTERM", () => void shutdown("SIGTERM"));
+}
+
+bootstrap().catch((error) => {
+  logger.error("Worker bootstrap failed", {
+    error: error instanceof Error ? error.message : String(error),
+  });
+  process.exit(1);
 });
-
-const shutdown = (signal: string) => {
-  console.log(JSON.stringify({ level: "info", message: `Shutting down on ${signal}` }));
-  server.close(() => process.exit(0));
-};
-
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));

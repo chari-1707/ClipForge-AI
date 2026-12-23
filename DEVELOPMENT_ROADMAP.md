@@ -4,7 +4,7 @@ Sequential milestones with mandatory verification (`typecheck`, `lint`, `test`, 
 
 1. **Milestone 1 — Foundation** *(Completed)*
 2. **Milestone 2 — Video Upload** *(Completed)*
-3. **Milestone 3 — Background Processing** (Redis/BullMQ queues, Docker worker, retries, cancellation, polling UI)
+3. **Milestone 3 — Background Processing** *(Completed)*
 4. **Milestone 4 — Video Compression & Metadata** (FFprobe verification, FFmpeg presets, comparison player, real savings metrics)
 5. **Milestone 5 — AI Transcription** (FFmpeg audio extraction, chunking, Groq Whisper / OpenAI adapter, timestamped viewer)
 6. **Milestone 6 — Subtitle Management** (SRT/VTT serializers, editor, contextual batched translation, burned-in MP4)

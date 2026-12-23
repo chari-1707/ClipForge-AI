@@ -5,7 +5,7 @@ import {
   listWorkspaceVideos,
   registerUploadedVideo,
 } from "@/modules/videos/service";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceDistributedRateLimit } from "@/lib/rate-limit";
 import { handleApiError } from "@/lib/errors";
 
 export async function GET(req: NextRequest) {
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ctx = await requireAuthenticatedContext();
-    enforceRateLimit(`video-create:${ctx.user.id}`, 20, 60_000);
+    await enforceDistributedRateLimit(`video-create:${ctx.user.id}`, 20, 60_000);
 
     const json = await req.json();
     const input = CreateVideoSchema.parse(json);
