@@ -13,10 +13,7 @@ import { runTranslationProcessor } from "./translation";
 import { runSubtitleBurnInProcessor } from "./burn-subtitles";
 import { runSummarizationProcessor } from "./summarization";
 import { runEmbeddingGenerationProcessor } from "./embeddings";
-
-const FUTURE_MILESTONE_MAP: Partial<Record<CreateJobPayload["type"], string>> = {
-  CLIP_EXTRACTION: "Milestone 8",
-};
+import { runClipExtractionProcessor } from "./clip";
 
 export async function dispatchProcessingJob(
   db: PrismaClient,
@@ -132,12 +129,16 @@ export async function dispatchProcessingJob(
         });
         return;
 
-      default: {
-        const milestone = FUTURE_MILESTONE_MAP[payload.type] ?? "a future milestone";
-        throw new UnrecoverableError(
-          `Processor for ${payload.type} is scheduled for ${milestone}.`
-        );
-      }
+      case "CLIP_EXTRACTION":
+        await runClipExtractionProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
     }
   });
 }

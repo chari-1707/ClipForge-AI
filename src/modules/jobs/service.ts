@@ -12,6 +12,7 @@ import {
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { AuthenticatedContext } from "@/modules/auth/session";
+import { refundJobCredits, reserveJobCredits } from "@/modules/usage/credits";
 import { enqueueProcessingJob, removeQueuedBullJob } from "./queue";
 
 export interface SerializedJobTask {
@@ -181,6 +182,15 @@ export async function createAndEnqueueJob(
       include: { video: { select: { title: true } }, tasks: true },
     });
 
+    await reserveJobCredits(tx, {
+      workspaceId: ctx.workspace.id,
+      userId: ctx.user.id,
+      videoId: video.id,
+      jobId: job.id,
+      type: input.type,
+      idempotencyKey,
+    });
+
     return job;
   });
 
@@ -205,16 +215,27 @@ export async function createAndEnqueueJob(
     const message = error instanceof Error ? error.message : "Failed to enqueue job in Redis.";
     logger.error("Failed to enqueue BullMQ job", { jobId: created.id, queueName, message });
 
-    const failed = await db.processingJob.update({
-      where: { id: created.id },
-      data: {
-        status: "FAILED",
-        stageLabel: "Queue dispatch failed",
-        errorCode: "QUEUE_DISPATCH_FAILED",
-        errorMessage: message,
-        completedAt: new Date(),
-      },
-      include: { video: { select: { title: true } }, tasks: true },
+    const failed = await db.$transaction(async (tx) => {
+      await refundJobCredits(tx, {
+        workspaceId: ctx.workspace.id,
+        userId: ctx.user.id,
+        videoId: video.id,
+        jobId: created.id,
+        type: input.type,
+        idempotencyKey,
+      });
+
+      return tx.processingJob.update({
+        where: { id: created.id },
+        data: {
+          status: "FAILED",
+          stageLabel: "Queue dispatch failed",
+          errorCode: "QUEUE_DISPATCH_FAILED",
+          errorMessage: message,
+          completedAt: new Date(),
+        },
+        include: { video: { select: { title: true } }, tasks: true },
+      });
     });
 
     if (error instanceof AppError) {
@@ -411,15 +432,26 @@ export async function cancelWorkspaceJob(
 
   if (existing.status === "QUEUED") {
     await removeQueuedBullJob(existing.queueName, existing.bullmqJobId);
-    const cancelled = await db.processingJob.update({
-      where: { id: existing.id },
-      data: {
-        status: "CANCELLED",
-        cancelRequested: true,
-        stageLabel: "Cancelled before start",
-        completedAt: new Date(),
-      },
-      include: { video: { select: { title: true } }, tasks: true },
+    const cancelled = await db.$transaction(async (tx) => {
+      await refundJobCredits(tx, {
+        workspaceId: ctx.workspace.id,
+        userId: ctx.user.id,
+        videoId: existing.videoId,
+        jobId: existing.id,
+        type: existing.type,
+        idempotencyKey: existing.idempotencyKey,
+      });
+
+      return tx.processingJob.update({
+        where: { id: existing.id },
+        data: {
+          status: "CANCELLED",
+          cancelRequested: true,
+          stageLabel: "Cancelled before start (credits refunded)",
+          completedAt: new Date(),
+        },
+        include: { video: { select: { title: true } }, tasks: true },
+      });
     });
     return serializeJob(cancelled);
   }

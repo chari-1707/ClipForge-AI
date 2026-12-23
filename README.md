@@ -62,6 +62,8 @@ npm run build
 - [x] **Milestone 5 — AI Transcription:** FFmpeg mono 16kHz audio extraction + offset-verified chunk splitting, provider-agnostic Groq Whisper (`\$0`) / OpenAI STT adapter, `AUDIO_EXTRACTION` & `TRANSCRIPTION` processors, `GET /api/videos/[id]/transcript`, and player-synced Transcript Studio UI.
 - [x] **Milestone 6 — Subtitle Management:** Pure SRT/VTT engine, provider-agnostic LLM adapter (Groq / Gemini / OpenAI), contextual batched `TRANSLATION` processor, FFmpeg `SUBTITLE_BURN_IN` processor, subtitle CRUD/download APIs, interactive cue editor, and live caption overlay.
 - [x] **Milestone 7 — Video Intelligence & RAG Chat:** Semantic transcript chunker, `pgvector` HNSW migration SQL, Gemini (`1536` dims L2-normalized) / OpenAI embedding adapters, `SUMMARIZATION` & `EMBEDDING_GENERATION` processors, grounded citation-verified chat API, cross-video semantic search (`/api/search`), and `/ai-tools` hub.
-- [ ] **Milestone 8 — Highlight Extraction & Clips**
-- [ ] **Milestone 9 — SaaS Capabilities**
-- [ ] **Milestone 10 — Production Deployment**
+- [x] **Milestone 8 — Highlight Extraction & Clips:** Transcript-based AI highlight detector (`POST /api/videos/[id]/highlights`), frame-accurate FFmpeg clip slicer, `CLIP_EXTRACTION` processor, clip CRUD/signed download APIs, and Clips Studio UI (all 6 `/videos/[id]` tabs live!).
+- [x] **Milestone 9 — SaaS Capabilities:** Team Workspaces UI + RBAC member APIs, race-condition-proof atomic credit metering/refunds, AES-256-GCM encrypted API keys, live Billing/Usage Ledger UI, and verified Stripe checkout/webhook routes (test mode `\$0`).
+- [x] **Milestone 10 — Security Hardening, CI/CD & Deployment Ready:** Static security audit (0 secret leaks, 0 shell interpolation, 28/28 API routes verified), security headers in `next.config.ts`, GitHub Actions CI (`.github/workflows/ci.yml`), and complete \$0 [DEPLOYMENT.md](DEPLOYMENT.md) guide.
+
+> **Deployment status:** Codebase, Docker image definition, CI workflow, and deployment docs are complete. Live public deployment happens once you push to GitHub and connect your free Neon, Clerk, Cloudinary, Upstash, Groq, Gemini, and Vercel accounts following [DEPLOYMENT.md](DEPLOYMENT.md).

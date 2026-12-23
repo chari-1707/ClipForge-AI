@@ -1,30 +1,30 @@
-import { Layers } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
+import { isClerkConfigured, isDatabaseEnvConfigured } from "@/config/env";
+import { SetupBanner } from "@/components/shared/setup-banner";
+import { WorkspacesClient } from "@/components/workspaces/workspaces-client";
+
+export const dynamic = "force-dynamic";
 
 export default function WorkspacesPage() {
+  const missing: string[] = [];
+  if (!isClerkConfigured()) missing.push("Clerk keys");
+  if (!isDatabaseEnvConfigured()) missing.push("DATABASE_URL");
+
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">
-            Multi-Tenancy
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#f4f4f5]">
-            Workspaces
-          </h1>
-        </div>
-        <Badge variant="outline" className="font-mono">
-          API Ready · UI in M9
-        </Badge>
+      <div>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">
+          Multi-Tenancy & RBAC
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#f4f4f5] sm:text-3xl">
+          Workspaces
+        </h1>
+        <p className="mt-1.5 text-sm text-[#a1a1aa]">
+          Manage personal and team workspaces with role-based permissions (OWNER, ADMIN, MEMBER).
+        </p>
       </div>
 
-      <EmptyState
-        icon={<Layers className="h-5 w-5" />}
-        title="Workspace management"
-        description="Your personal workspace is created automatically on first sign-in, and the /api/workspaces endpoint supports listing and creating team workspaces with RBAC roles."
-        className="py-20"
-      />
+      <SetupBanner missing={missing} />
+      <WorkspacesClient enabled={missing.length === 0} />
     </div>
   );
 }

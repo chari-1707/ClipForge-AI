@@ -9,6 +9,6 @@ Sequential milestones with mandatory verification (`typecheck`, `lint`, `test`, 
 5. **Milestone 5 — AI Transcription** *(Completed)*
 6. **Milestone 6 — Subtitle Management** *(Completed)*
 7. **Milestone 7 — Video Intelligence & RAG** *(Completed)*
-8. **Milestone 8 — Highlight Extraction & Clips** (Transcript highlight discovery, FFmpeg clip cutting, preview/download)
-9. **Milestone 9 — SaaS Capabilities** (Team workspaces UI, RBAC, atomic credit enforcement, Stripe test mode)
-10. **Milestone 10 — Production Deployment** (Security review, Sentry, GitHub Actions CI, Vercel + worker deployment guide)
+8. **Milestone 8 — Highlight Extraction & Clips** *(Completed)*
+9. **Milestone 9 — SaaS Capabilities** *(Completed)*
+10. **Milestone 10 — Production Deployment** *(Hardening, CI/CD & deployment guide completed — awaiting live user accounts/Vercel deploy)*

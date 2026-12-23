@@ -23,7 +23,6 @@ import { toast } from "sonner";
 import { formatBytes, formatDuration } from "@clipforge/shared";
 import type { SerializedVideo } from "@/modules/videos/service";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +31,7 @@ import { CompressionPanel } from "./compression-panel";
 import { TranscriptPanel } from "./transcript-panel";
 import { SubtitlesPanel } from "./subtitles-panel";
 import { IntelligencePanel } from "./intelligence-panel";
+import { ClipsPanel } from "./clips-panel";
 
 type WorkspaceTab =
   | "overview"
@@ -47,7 +47,7 @@ const TABS: Array<{ id: WorkspaceTab; label: string; icon: typeof FileText; mile
   { id: "transcript", label: "Transcript", icon: Sparkles },
   { id: "subtitles", label: "Subtitles", icon: Subtitles },
   { id: "intelligence", label: "Summary & Chat", icon: MessageSquareText },
-  { id: "clips", label: "Clips", icon: Scissors, milestone: "M8" },
+  { id: "clips", label: "Clips", icon: Scissors },
 ];
 
 export function VideoWorkspaceClient({ initialVideo }: { initialVideo: SerializedVideo }) {
@@ -402,10 +402,11 @@ export function VideoWorkspaceClient({ initialVideo }: { initialVideo: Serialize
         )}
 
         {activeTab === "clips" && (
-          <EmptyState
-            icon={<Scissors className="h-5 w-5" />}
-            title="Highlight clip extraction arrives in Milestone 8"
-            description="Surface interesting moments from the transcript and slice downloadable short clips via FFmpeg."
+          <ClipsPanel
+            videoId={video.id}
+            videoDuration={video.durationSeconds}
+            currentTime={currentTime}
+            onSeek={handleSeek}
           />
         )}
       </div>

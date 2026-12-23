@@ -1,6 +1,5 @@
-import { Settings } from "lucide-react";
-import { EmptyState } from "@/components/shared/empty-state";
-import { getServiceReadiness } from "@/config/env";
+import { getServiceReadiness, isClerkConfigured, isDatabaseEnvConfigured } from "@/config/env";
+import { ApiKeysClient } from "@/components/settings/api-keys-client";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -8,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default function SettingsPage() {
   const readiness = getServiceReadiness();
+  const keysEnabled = isClerkConfigured() && isDatabaseEnvConfigured();
 
   const items = [
     { label: "Neon PostgreSQL", ok: readiness.database, note: "DATABASE_URL / DIRECT_URL" },
@@ -17,15 +17,16 @@ export default function SettingsPage() {
     { label: `AI Speech-to-Text (${readiness.ai.sttProvider})`, ok: readiness.ai.stt, note: "GROQ_API_KEY or OPENAI_API_KEY" },
     { label: `AI LLM (${readiness.ai.llmProvider})`, ok: readiness.ai.llm, note: "GROQ_API_KEY / GEMINI_API_KEY / OPENAI_API_KEY" },
     { label: `AI Embeddings (${readiness.ai.embeddingProvider})`, ok: readiness.ai.embeddings, note: "GEMINI_API_KEY or OPENAI_API_KEY" },
+    { label: "Stripe Billing (Optional)", ok: Boolean(process.env.STRIPE_SECRET_KEY?.trim()), note: "STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET" },
   ];
 
   return (
     <div className="space-y-6">
       <div>
         <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#71717a]">
-          Environment & Preferences
+          Environment & Security
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#f4f4f5]">
+        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#f4f4f5] sm:text-3xl">
           Settings
         </h1>
       </div>
@@ -57,11 +58,7 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      <EmptyState
-        icon={<Settings className="h-5 w-5" />}
-        title="Profile & workspace preferences"
-        description="Account settings, default compression presets, and API key management will expand in upcoming milestones."
-      />
+      <ApiKeysClient enabled={keysEnabled} />
     </div>
   );
 }
