@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+.next/
+out/
+dist/
+build/
+packages/db/src/generated/
+
+# Environment
+.env
+.env*.local
+!.env.example
+
+# Testing / Coverage
+coverage/
+playwright-report/
+test-results/
+
+# Misc
+.DS_Store
+*.log
+*.tsbuildinfo
+next-env.d.ts
+/tmp/clipforge/

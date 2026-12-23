@@ -1,0 +1,459 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELLED
+  INCOMPLETE
+}
+
+enum VideoStatus {
+  UPLOADING
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum AssetKind {
+  ORIGINAL
+  COMPRESSED
+  AUDIO
+  BURNED_SUBTITLE_VIDEO
+  THUMBNAIL
+}
+
+enum JobType {
+  METADATA_EXTRACTION
+  COMPRESSION
+  AUDIO_EXTRACTION
+  TRANSCRIPTION
+  TRANSLATION
+  SUMMARIZATION
+  EMBEDDING_GENERATION
+  SUBTITLE_BURN_IN
+  CLIP_EXTRACTION
+}
+
+enum JobStatus {
+  QUEUED
+  DOWNLOADING
+  PROCESSING
+  COMPRESSING
+  TRANSCRIBING
+  GENERATING_OUTPUTS
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum SubtitleFormat {
+  SRT
+  VTT
+}
+
+enum UsageMetricType {
+  VIDEO_UPLOAD
+  STORAGE_BYTES
+  PROCESSING_MINUTES
+  TRANSCRIPTION_MINUTES
+  AI_GENERATION
+  CLIP_EXTRACTION
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+model User {
+  id          String   @id @default(cuid())
+  clerkUserId String   @unique
+  email       String   @unique
+  name        String?
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships  WorkspaceMember[]
+  videos       Video[]
+  jobs         ProcessingJob[]
+  chatMessages VideoChatMessage[]
+  usageRecords UsageRecord[]
+  apiKeys      ApiKey[]
+
+  @@index([clerkUserId])
+}
+
+model Workspace {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  isPersonal        Boolean  @default(false)
+  planTier          PlanTier @default(FREE)
+  creditBalance     Int      @default(120)
+  monthlyCreditCap  Int      @default(120)
+  storageUsedBytes  BigInt   @default(0)
+  processingSeconds Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  members      WorkspaceMember[]
+  videos       Video[]
+  jobs         ProcessingJob[]
+  usageRecords UsageRecord[]
+  subscription Subscription?
+  apiKeys      ApiKey[]
+
+  @@index([slug])
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Video {
+  id                 String      @id @default(cuid())
+  workspaceId        String
+  uploadedById       String
+  title              String
+  description        String?
+  originalFilename   String
+  mimeType           String
+  format             String?
+  fileSizeBytes      BigInt
+  durationSeconds    Float       @default(0)
+  width              Int?
+  height             Int?
+  fps                Float?
+  videoCodec         String?
+  audioCodec         String?
+  bitrateKbps        Int?
+  cloudinaryPublicId String      @unique
+  cloudinaryAssetId  String?
+  cloudinaryResource String      @default("video")
+  deliveryType       String      @default("authenticated")
+  thumbnailUrl       String?
+  status             VideoStatus @default(UPLOADED)
+  metadataVerified   Boolean     @default(false)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  workspace    Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  uploadedBy   User               @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  assets       VideoAsset[]
+  jobs         ProcessingJob[]
+  transcript   Transcript?
+  chunks       TranscriptChunk[]
+  subtitles    Subtitle[]
+  summary      VideoSummary?
+  chatMessages VideoChatMessage[]
+  clips        VideoClip[]
+
+  @@index([workspaceId, createdAt])
+  @@index([uploadedById])
+  @@index([status])
+}
+
+model VideoAsset {
+  id                 String    @id @default(cuid())
+  videoId            String
+  jobId              String?
+  kind               AssetKind
+  label              String?
+  cloudinaryPublicId String    @unique
+  cloudinaryAssetId  String?
+  deliveryType       String    @default("authenticated")
+  mimeType           String
+  format             String?
+  fileSizeBytes      BigInt
+  width              Int?
+  height             Int?
+  videoCodec         String?
+  audioCodec         String?
+  crf                Int?
+  encodingPreset     String?
+  savingsPercent     Float?
+  processingMs       Int?
+  settingsJson       Json?
+  createdAt          DateTime  @default(now())
+
+  video Video          @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  job   ProcessingJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([videoId, kind])
+  @@index([jobId])
+}
+
+model ProcessingJob {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  videoId         String
+  requestedById   String
+  type            JobType
+  status          JobStatus @default(QUEUED)
+  progress        Int       @default(0)
+  stageLabel      String?
+  idempotencyKey  String    @unique
+  bullmqJobId     String?
+  queueName       String
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(3)
+  configJson      Json?
+  resultJson      Json?
+  errorMessage    String?
+  errorCode       String?
+  cancelRequested Boolean   @default(false)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  video       Video            @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  requestedBy User             @relation(fields: [requestedById], references: [id], onDelete: Cascade)
+  tasks       ProcessingTask[]
+  assets      VideoAsset[]
+
+  @@index([workspaceId, createdAt])
+  @@index([videoId, type])
+  @@index([status])
+}
+
+model ProcessingTask {
+  id           String    @id @default(cuid())
+  jobId        String
+  name         String
+  sequence     Int
+  status       JobStatus @default(QUEUED)
+  progress     Int       @default(0)
+  errorMessage String?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  job ProcessingJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, name])
+  @@index([jobId, sequence])
+}
+
+model Transcript {
+  id              String   @id @default(cuid())
+  videoId         String   @unique
+  language        String   @default("en")
+  provider        String
+  model           String
+  fullText        String
+  durationSeconds Float    @default(0)
+  wordCount       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  video    Video               @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  segments TranscriptSegment[]
+}
+
+model TranscriptSegment {
+  id           String   @id @default(cuid())
+  transcriptId String
+  sequence     Int
+  startTime    Float
+  endTime      Float
+  text         String
+  speaker      String?
+  confidence   Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  transcript Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+
+  @@unique([transcriptId, sequence])
+  @@index([transcriptId, startTime])
+}
+
+model TranscriptChunk {
+  id             String                       @id @default(cuid())
+  videoId        String
+  workspaceId    String
+  chunkIndex     Int
+  startTime      Float
+  endTime        Float
+  content        String
+  tokenCount     Int                          @default(0)
+  embeddingModel String?
+  embedding      Unsupported("vector(1536)")?
+  createdAt      DateTime                     @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, chunkIndex])
+  @@index([workspaceId, videoId])
+}
+
+model Subtitle {
+  id             String         @id @default(cuid())
+  videoId        String
+  language       String
+  label          String
+  isSource       Boolean        @default(false)
+  format         SubtitleFormat @default(VTT)
+  content        String
+  segmentsJson   Json
+  provider       String?
+  model          String?
+  editedByUser   Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, language, format])
+  @@index([videoId, language])
+}
+
+model VideoSummary {
+  id               String   @id @default(cuid())
+  videoId          String   @unique
+  shortSummary     String
+  detailedSummary  String
+  keyTakeaways     Json
+  topics           Json
+  chapters         Json
+  discussionPoints Json
+  provider         String
+  model            String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+}
+
+model VideoChatMessage {
+  id            String   @id @default(cuid())
+  videoId       String
+  workspaceId   String
+  userId        String
+  role          ChatRole
+  content       String
+  citationsJson Json?
+  grounded      Boolean  @default(true)
+  provider      String?
+  model         String?
+  createdAt     DateTime @default(now())
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, createdAt])
+  @@index([workspaceId])
+}
+
+model VideoClip {
+  id                 String   @id @default(cuid())
+  videoId            String
+  title              String
+  reason             String?
+  startTime          Float
+  endTime            Float
+  durationSeconds    Float
+  cloudinaryPublicId String?  @unique
+  deliveryType       String   @default("authenticated")
+  fileSizeBytes      BigInt?
+  isGenerated        Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, startTime])
+}
+
+model UsageRecord {
+  id             String          @id @default(cuid())
+  workspaceId    String
+  userId         String
+  videoId        String?
+  jobId          String?
+  metric         UsageMetricType
+  quantity       Float
+  creditsCharged Int             @default(0)
+  idempotencyKey String          @unique
+  metadataJson   Json?
+  createdAt      DateTime        @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([userId])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  workspaceId          String             @unique
+  planTier             PlanTier           @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  createdById  String
+  name         String
+  keyPrefix    String
+  keyHash      String    @unique
+  encryptedKey String?
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}

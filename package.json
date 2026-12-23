@@ -1,0 +1,57 @@
+{
+  "name": "clipforge-ai",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "worker"
+  ],
+  "scripts": {
+    "dev": "next dev",
+    "build": "npm run db:generate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "npm run db:generate && npm run typecheck --workspace=@clipforge/shared && npm run typecheck --workspace=@clipforge/db && npm run typecheck --workspace=@clipforge/worker && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "npm run generate --workspace=@clipforge/db",
+    "db:migrate": "npm run migrate --workspace=@clipforge/db",
+    "db:push": "npm run push --workspace=@clipforge/db",
+    "db:studio": "npm run studio --workspace=@clipforge/db",
+    "worker:dev": "npm run dev --workspace=@clipforge/worker",
+    "worker:build": "npm run build --workspace=@clipforge/worker"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
+    "@clipforge/db": "*",
+    "@clipforge/shared": "*",
+    "@tanstack/react-query": "^5.108.9",
+    "class-variance-authority": "^0.7.1",
+    "cloudinary": "^2.12.0",
+    "clsx": "^2.1.1",
+    "framer-motion": "^15.0.3",
+    "lucide-react": "^1.96.0",
+    "next": "16.5.3",
+    "radix-ui": "^1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sonner": "^2.0.8",
+    "svix": "^2.11.2",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

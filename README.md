@@ -1,0 +1,67 @@
+# ClipForge AI
+
+Precision video engineering and AI intelligence SaaS — built as a modular monolith with Next.js 16, Neon PostgreSQL (`pgvector`), Prisma 7, Cloudinary, Redis/BullMQ, FFmpeg, and a \$0 provider-agnostic AI layer.
+
+## Architecture
+
+- **Web App (`src/`):** Next.js App Router (Vercel-compatible) with Clerk auth (`src/proxy.ts`), dark obsidian UI, Zod-validated Route Handlers, and real database queries.
+- **Shared Contracts (`packages/shared/`):** Zod schemas, job enums, state-transition guard, compression presets, queue router, and formatting helpers.
+- **Database Package (`packages/db/`):** Prisma 7 schema (`prisma.config.ts`) with Neon serverless adapter (`@prisma/adapter-neon`) for Vercel and Node TCP adapter (`@prisma/adapter-pg`) for the worker.
+- **Worker (`worker/`):** Independent Node.js/TypeScript process (FFmpeg/FFprobe + BullMQ) that never depends on Next.js remaining alive.
+
+## \$0 Free-Tier Stack
+
+| Layer | Service |
+|---|---|
+| Hosting (Web) | Vercel Hobby |
+| Database + Vectors | Neon PostgreSQL + `pgvector` (Free Tier) |
+| Authentication | Clerk (Free Tier) |
+| Media Storage | Cloudinary (Free Tier, 100 MB video cap) |
+| Queue | Local Docker Redis / Upstash Redis (Free Tier) |
+| Speech-to-Text | Groq (`whisper-large-v3-turbo`, Free Tier) — optional OpenAI |
+| LLM | Groq / Google Gemini (Free Tier) — optional OpenAI |
+| Embeddings | Google Gemini (`gemini-embedding-001`, 1536 dims, L2-normalized) — optional OpenAI |
+
+## Local Development
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure environment variables
+cp .env.example .env
+
+# 3. Generate Prisma client
+npm run db:generate
+
+# 4. Push schema or run migrations (after setting DATABASE_URL & DIRECT_URL)
+npm run db:migrate
+
+# 5. Start Next.js dev server
+npm run dev
+
+# 6. Start worker stub (in a separate terminal)
+npm run worker:dev
+```
+
+## Verification Commands
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+## Milestone Status
+
+- [x] **Milestone 1 — Foundation:** Workspaces, Prisma 7 + `pgvector` schema, Clerk auth (`proxy.ts`) + lazy DB user/workspace upsert, Zod env validation, obsidian marketing + dashboard UI, unit tests.
+- [x] **Milestone 2 — Video Upload:** Signed direct-to-Cloudinary chunked uploads, server-side Admin API verification, authenticated playback/download URLs, Video Library (grid/list + search/filter), and Individual Video Workspace (`/videos/[id]`).
+- [ ] **Milestone 3 — Background Processing**
+- [ ] **Milestone 4 — Video Compression**
+- [ ] **Milestone 5 — AI Transcription**
+- [ ] **Milestone 6 — Subtitle Management**
+- [ ] **Milestone 7 — Video Intelligence & RAG Chat**
+- [ ] **Milestone 8 — Highlight Extraction & Clips**
+- [ ] **Milestone 9 — SaaS Capabilities**
+- [ ] **Milestone 10 — Production Deployment**
