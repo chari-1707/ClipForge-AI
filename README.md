@@ -61,7 +61,7 @@ npm run build
 - [x] **Milestone 4 — Video Compression:** Safe `spawn` FFprobe & FFmpeg wrappers with real progress parsing and cancellation, worker Cloudinary download/upload, `METADATA_EXTRACTION` & `COMPRESSION` processors, `GET /api/videos/[id]/assets`, and Compression Lab comparison UI.
 - [x] **Milestone 5 — AI Transcription:** FFmpeg mono 16kHz audio extraction + offset-verified chunk splitting, provider-agnostic Groq Whisper (`\$0`) / OpenAI STT adapter, `AUDIO_EXTRACTION` & `TRANSCRIPTION` processors, `GET /api/videos/[id]/transcript`, and player-synced Transcript Studio UI.
 - [x] **Milestone 6 — Subtitle Management:** Pure SRT/VTT engine, provider-agnostic LLM adapter (Groq / Gemini / OpenAI), contextual batched `TRANSLATION` processor, FFmpeg `SUBTITLE_BURN_IN` processor, subtitle CRUD/download APIs, interactive cue editor, and live caption overlay.
-- [ ] **Milestone 7 — Video Intelligence & RAG Chat**
+- [x] **Milestone 7 — Video Intelligence & RAG Chat:** Semantic transcript chunker, `pgvector` HNSW migration SQL, Gemini (`1536` dims L2-normalized) / OpenAI embedding adapters, `SUMMARIZATION` & `EMBEDDING_GENERATION` processors, grounded citation-verified chat API, cross-video semantic search (`/api/search`), and `/ai-tools` hub.
 - [ ] **Milestone 8 — Highlight Extraction & Clips**
 - [ ] **Milestone 9 — SaaS Capabilities**
 - [ ] **Milestone 10 — Production Deployment**

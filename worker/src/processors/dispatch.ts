@@ -11,10 +11,10 @@ import { runAudioExtractionProcessor } from "./audio";
 import { runTranscriptionProcessor } from "./transcription";
 import { runTranslationProcessor } from "./translation";
 import { runSubtitleBurnInProcessor } from "./burn-subtitles";
+import { runSummarizationProcessor } from "./summarization";
+import { runEmbeddingGenerationProcessor } from "./embeddings";
 
 const FUTURE_MILESTONE_MAP: Partial<Record<CreateJobPayload["type"], string>> = {
-  SUMMARIZATION: "Milestone 7",
-  EMBEDDING_GENERATION: "Milestone 7",
   CLIP_EXTRACTION: "Milestone 8",
 };
 
@@ -110,6 +110,24 @@ export async function dispatchProcessingJob(
           payload,
           tempDir,
           signal,
+          assertNotCancelled,
+        });
+        return;
+
+      case "SUMMARIZATION":
+        await runSummarizationProcessor({
+          db,
+          env,
+          payload,
+          assertNotCancelled,
+        });
+        return;
+
+      case "EMBEDDING_GENERATION":
+        await runEmbeddingGenerationProcessor({
+          db,
+          env,
+          payload,
           assertNotCancelled,
         });
         return;

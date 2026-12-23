@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { CompressionPanel } from "./compression-panel";
 import { TranscriptPanel } from "./transcript-panel";
 import { SubtitlesPanel } from "./subtitles-panel";
+import { IntelligencePanel } from "./intelligence-panel";
 
 type WorkspaceTab =
   | "overview"
@@ -45,7 +46,7 @@ const TABS: Array<{ id: WorkspaceTab; label: string; icon: typeof FileText; mile
   { id: "compression", label: "Compression", icon: Gauge },
   { id: "transcript", label: "Transcript", icon: Sparkles },
   { id: "subtitles", label: "Subtitles", icon: Subtitles },
-  { id: "intelligence", label: "Summary & Chat", icon: MessageSquareText, milestone: "M7" },
+  { id: "intelligence", label: "Summary & Chat", icon: MessageSquareText },
   { id: "clips", label: "Clips", icon: Scissors, milestone: "M8" },
 ];
 
@@ -397,11 +398,7 @@ export function VideoWorkspaceClient({ initialVideo }: { initialVideo: Serialize
         )}
 
         {activeTab === "intelligence" && (
-          <EmptyState
-            icon={<MessageSquareText className="h-5 w-5" />}
-            title="Summaries, chapters & RAG chat arrive in Milestone 7"
-            description="Generate summaries and timestamped chapters, embed transcript chunks into Neon pgvector, and ask grounded questions."
-          />
+          <IntelligencePanel videoId={video.id} onSeek={handleSeek} />
         )}
 
         {activeTab === "clips" && (
