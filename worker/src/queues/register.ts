@@ -7,12 +7,14 @@ import {
   QueueNames,
   type CreateJobPayload,
 } from "@clipforge/shared";
+import type { WorkerEnv } from "../config/env";
 import { dispatchProcessingJob } from "../processors/dispatch";
 import { updateJobProgress } from "../services/job-store";
 import { logger } from "../utils/logger";
 
 function createJobProcessor(
   db: PrismaClient,
+  env: WorkerEnv,
   tempDir: string
 ) {
   return async (job: Job<CreateJobPayload>) => {
@@ -22,7 +24,7 @@ function createJobProcessor(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      await dispatchProcessingJob(db, payload, tempDir, controller.signal);
+      await dispatchProcessingJob(db, env, payload, tempDir, controller.signal);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
 
@@ -67,12 +69,13 @@ function createJobProcessor(
 export function registerWorkers(options: {
   redis: Redis;
   db: PrismaClient;
+  env: WorkerEnv;
   tempDir: string;
   concurrencyFfmpeg: number;
   concurrencyAi: number;
 }): Worker<CreateJobPayload>[] {
   const connection = options.redis as unknown as ConnectionOptions;
-  const processor = createJobProcessor(options.db, options.tempDir);
+  const processor = createJobProcessor(options.db, options.env, options.tempDir);
 
   const specs = [
     { name: QueueNames.MEDIA_PROBE, concurrency: 2 },

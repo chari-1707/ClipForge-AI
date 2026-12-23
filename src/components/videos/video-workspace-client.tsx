@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +28,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { CompressionPanel } from "./compression-panel";
+import { TranscriptPanel } from "./transcript-panel";
+import { SubtitlesPanel } from "./subtitles-panel";
 
 type WorkspaceTab =
   | "overview"
@@ -39,21 +42,56 @@ type WorkspaceTab =
 
 const TABS: Array<{ id: WorkspaceTab; label: string; icon: typeof FileText; milestone?: string }> = [
   { id: "overview", label: "Overview", icon: FileText },
-  { id: "compression", label: "Compression", icon: Gauge, milestone: "M4" },
-  { id: "transcript", label: "Transcript", icon: Sparkles, milestone: "M5" },
-  { id: "subtitles", label: "Subtitles", icon: Subtitles, milestone: "M6" },
+  { id: "compression", label: "Compression", icon: Gauge },
+  { id: "transcript", label: "Transcript", icon: Sparkles },
+  { id: "subtitles", label: "Subtitles", icon: Subtitles },
   { id: "intelligence", label: "Summary & Chat", icon: MessageSquareText, milestone: "M7" },
   { id: "clips", label: "Clips", icon: Scissors, milestone: "M8" },
 ];
 
 export function VideoWorkspaceClient({ initialVideo }: { initialVideo: SerializedVideo }) {
   const router = useRouter();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [video, setVideo] = useState<SerializedVideo>(initialVideo);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [captionOverlay, setCaptionOverlay] = useState<string | null>(null);
+
+  const handleSeek = (seconds: number) => {
+    const el = videoRef.current;
+    if (!el) return;
+    el.currentTime = seconds;
+    void el.play().catch(() => {});
+  };
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
   const [editing, setEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState(initialVideo.title);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [verifyingMeta, setVerifyingMeta] = useState(false);
+
+  const handleVerifyMetadata = async () => {
+    setVerifyingMeta(true);
+    try {
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          videoId: video.id,
+          type: "METADATA_EXTRACTION",
+          config: {},
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Failed to queue metadata check.");
+      toast.success("FFprobe verification job queued", {
+        description: "Check Processing Queue for live status.",
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not queue verification.");
+    } finally {
+      setVerifyingMeta(false);
+    }
+  };
 
   const handleSaveTitle = async () => {
     const trimmed = titleDraft.trim();
@@ -205,16 +243,25 @@ export function VideoWorkspaceClient({ initialVideo }: { initialVideo: Serialize
           <div className="relative aspect-video w-full bg-black">
             {video.playbackUrl ? (
               <video
+                ref={videoRef}
                 src={video.playbackUrl}
                 poster={video.thumbnailUrl ?? undefined}
                 controls
                 playsInline
                 preload="metadata"
+                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                 className="h-full w-full"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-[#71717a]">
                 Signed playback URL unavailable. Verify Cloudinary credentials.
+              </div>
+            )}
+            {captionOverlay && (
+              <div className="pointer-events-none absolute inset-x-4 bottom-12 flex justify-center">
+                <p className="max-w-xl rounded-md bg-black/80 px-3.5 py-1.5 text-center text-sm font-medium text-[#f4f4f5] backdrop-blur-sm">
+                  {captionOverlay}
+                </p>
               </div>
             )}
           </div>
@@ -238,6 +285,22 @@ export function VideoWorkspaceClient({ initialVideo }: { initialVideo: Serialize
               {video.metadataVerified ? "FFprobe Verified" : "Cloudinary Meta"}
             </Badge>
           </div>
+          {!video.metadataVerified && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3 w-full"
+              onClick={handleVerifyMetadata}
+              disabled={verifyingMeta}
+            >
+              {verifyingMeta ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              )}
+              Verify with FFprobe
+            </Button>
+          )}
           <div className="mt-4 divide-y divide-white/[0.05] text-xs">
             {metadataRows.map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-3 py-2">
@@ -313,27 +376,23 @@ export function VideoWorkspaceClient({ initialVideo }: { initialVideo: Serialize
           </div>
         )}
 
-        {activeTab === "compression" && (
-          <EmptyState
-            icon={<Gauge className="h-5 w-5" />}
-            title="FFmpeg compression controls arrive in Milestone 4"
-            description="Run Fast, Balanced, Maximum (H.265), or Custom CRF encodes and preview original vs. compressed videos side by side."
-          />
-        )}
+        {activeTab === "compression" && <CompressionPanel video={video} />}
 
         {activeTab === "transcript" && (
-          <EmptyState
-            icon={<Sparkles className="h-5 w-5" />}
-            title="Timestamped AI transcription arrives in Milestone 5"
-            description="Extract audio via FFmpeg, transcribe with Groq Whisper (free tier) or OpenAI, and jump straight to spoken segments."
+          <TranscriptPanel
+            videoId={video.id}
+            videoTitle={video.title}
+            currentTime={currentTime}
+            onSeek={handleSeek}
           />
         )}
 
         {activeTab === "subtitles" && (
-          <EmptyState
-            icon={<Subtitles className="h-5 w-5" />}
-            title="Subtitle editor & translation arrive in Milestone 6"
-            description="Edit SRT/VTT cues, adjust timing, translate across languages in contextual batches, or burn captions into MP4."
+          <SubtitlesPanel
+            videoId={video.id}
+            currentTime={currentTime}
+            onSeek={handleSeek}
+            onOverlayChange={setCaptionOverlay}
           />
         )}
 

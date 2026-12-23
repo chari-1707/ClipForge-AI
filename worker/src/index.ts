@@ -35,6 +35,7 @@ async function bootstrap() {
     workers = registerWorkers({
       redis,
       db,
+      env,
       tempDir: env.WORKER_TEMP_DIR,
       concurrencyFfmpeg: env.WORKER_CONCURRENCY_FFMPEG,
       concurrencyAi: env.WORKER_CONCURRENCY_AI,

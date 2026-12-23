@@ -5,9 +5,9 @@ Sequential milestones with mandatory verification (`typecheck`, `lint`, `test`, 
 1. **Milestone 1 — Foundation** *(Completed)*
 2. **Milestone 2 — Video Upload** *(Completed)*
 3. **Milestone 3 — Background Processing** *(Completed)*
-4. **Milestone 4 — Video Compression & Metadata** (FFprobe verification, FFmpeg presets, comparison player, real savings metrics)
-5. **Milestone 5 — AI Transcription** (FFmpeg audio extraction, chunking, Groq Whisper / OpenAI adapter, timestamped viewer)
-6. **Milestone 6 — Subtitle Management** (SRT/VTT serializers, editor, contextual batched translation, burned-in MP4)
+4. **Milestone 4 — Video Compression & Metadata** *(Completed)*
+5. **Milestone 5 — AI Transcription** *(Completed)*
+6. **Milestone 6 — Subtitle Management** *(Completed)*
 7. **Milestone 7 — Video Intelligence & RAG** (Summaries, chapters, `pgvector` embeddings, grounded chat with clickable timestamps)
 8. **Milestone 8 — Highlight Extraction & Clips** (Transcript highlight discovery, FFmpeg clip cutting, preview/download)
 9. **Milestone 9 — SaaS Capabilities** (Team workspaces UI, RBAC, atomic credit enforcement, Stripe test mode)

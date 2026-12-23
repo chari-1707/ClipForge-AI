@@ -1,25 +1,18 @@
 import { UnrecoverableError } from "bullmq";
 import type { PrismaClient } from "@clipforge/db/node";
 import type { CreateJobPayload } from "@clipforge/shared";
+import type { WorkerEnv } from "../config/env";
 import { isJobCancelled, updateJobProgress } from "../services/job-store";
 import { withJobTempDir } from "../utils/temp";
 import { logger } from "../utils/logger";
+import { runMetadataExtractionProcessor } from "./metadata";
+import { runCompressionProcessor } from "./compression";
+import { runAudioExtractionProcessor } from "./audio";
+import { runTranscriptionProcessor } from "./transcription";
+import { runTranslationProcessor } from "./translation";
+import { runSubtitleBurnInProcessor } from "./burn-subtitles";
 
-export interface ProcessorContext {
-  db: PrismaClient;
-  payload: CreateJobPayload;
-  tempDir: string;
-  signal: AbortSignal;
-  assertNotCancelled: () => Promise<void>;
-}
-
-const IMPLEMENTED_MILESTONE_MAP: Record<CreateJobPayload["type"], string> = {
-  METADATA_EXTRACTION: "Milestone 4",
-  COMPRESSION: "Milestone 4",
-  AUDIO_EXTRACTION: "Milestone 5",
-  TRANSCRIPTION: "Milestone 5",
-  TRANSLATION: "Milestone 6",
-  SUBTITLE_BURN_IN: "Milestone 6",
+const FUTURE_MILESTONE_MAP: Partial<Record<CreateJobPayload["type"], string>> = {
   SUMMARIZATION: "Milestone 7",
   EMBEDDING_GENERATION: "Milestone 7",
   CLIP_EXTRACTION: "Milestone 8",
@@ -27,6 +20,7 @@ const IMPLEMENTED_MILESTONE_MAP: Record<CreateJobPayload["type"], string> = {
 
 export async function dispatchProcessingJob(
   db: PrismaClient,
+  env: WorkerEnv,
   payload: CreateJobPayload,
   baseTempDir: string,
   signal: AbortSignal
@@ -50,18 +44,82 @@ export async function dispatchProcessingJob(
   await assertNotCancelled();
 
   await withJobTempDir(baseTempDir, payload.jobId, async (tempDir) => {
-    const ctx: ProcessorContext = { db, payload, tempDir, signal, assertNotCancelled };
     logger.info("Dispatching job processor", {
       jobId: payload.jobId,
       type: payload.type,
-      tempDir: ctx.tempDir,
     });
 
-    // Real FFmpeg and AI processors are wired sequentially in Milestones 4–8.
-    // Never fake job success — report honestly with UnrecoverableError so retries aren't wasted.
-    const milestone = IMPLEMENTED_MILESTONE_MAP[payload.type];
-    throw new UnrecoverableError(
-      `Processor for ${payload.type} is scheduled for ${milestone}. Queue dispatch, DB tracking, and temp cleanup verified.`
-    );
+    switch (payload.type) {
+      case "METADATA_EXTRACTION":
+        await runMetadataExtractionProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
+
+      case "COMPRESSION":
+        await runCompressionProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
+
+      case "AUDIO_EXTRACTION":
+        await runAudioExtractionProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
+
+      case "TRANSCRIPTION":
+        await runTranscriptionProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
+
+      case "TRANSLATION":
+        await runTranslationProcessor({
+          db,
+          env,
+          payload,
+          assertNotCancelled,
+        });
+        return;
+
+      case "SUBTITLE_BURN_IN":
+        await runSubtitleBurnInProcessor({
+          db,
+          env,
+          payload,
+          tempDir,
+          signal,
+          assertNotCancelled,
+        });
+        return;
+
+      default: {
+        const milestone = FUTURE_MILESTONE_MAP[payload.type] ?? "a future milestone";
+        throw new UnrecoverableError(
+          `Processor for ${payload.type} is scheduled for ${milestone}.`
+        );
+      }
+    }
   });
 }

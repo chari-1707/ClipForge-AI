@@ -58,9 +58,9 @@ npm run build
 - [x] **Milestone 1 — Foundation:** Workspaces, Prisma 7 + `pgvector` schema, Clerk auth (`proxy.ts`) + lazy DB user/workspace upsert, Zod env validation, obsidian marketing + dashboard UI, unit tests.
 - [x] **Milestone 2 — Video Upload:** Signed direct-to-Cloudinary chunked uploads, server-side Admin API verification, authenticated playback/download URLs, Video Library (grid/list + search/filter), and Individual Video Workspace (`/videos/[id]`).
 - [x] **Milestone 3 — Background Processing:** BullMQ + `ioredis` 4-queue topology, distributed Redis rate limiting, job lifecycle APIs (create/idempotency/list/retry/cancel), Dockerized worker with FFmpeg detection & Redis heartbeat, `docker-compose.yml`, and live polling Queue Monitor UI.
-- [ ] **Milestone 4 — Video Compression**
-- [ ] **Milestone 5 — AI Transcription**
-- [ ] **Milestone 6 — Subtitle Management**
+- [x] **Milestone 4 — Video Compression:** Safe `spawn` FFprobe & FFmpeg wrappers with real progress parsing and cancellation, worker Cloudinary download/upload, `METADATA_EXTRACTION` & `COMPRESSION` processors, `GET /api/videos/[id]/assets`, and Compression Lab comparison UI.
+- [x] **Milestone 5 — AI Transcription:** FFmpeg mono 16kHz audio extraction + offset-verified chunk splitting, provider-agnostic Groq Whisper (`\$0`) / OpenAI STT adapter, `AUDIO_EXTRACTION` & `TRANSCRIPTION` processors, `GET /api/videos/[id]/transcript`, and player-synced Transcript Studio UI.
+- [x] **Milestone 6 — Subtitle Management:** Pure SRT/VTT engine, provider-agnostic LLM adapter (Groq / Gemini / OpenAI), contextual batched `TRANSLATION` processor, FFmpeg `SUBTITLE_BURN_IN` processor, subtitle CRUD/download APIs, interactive cue editor, and live caption overlay.
 - [ ] **Milestone 7 — Video Intelligence & RAG Chat**
 - [ ] **Milestone 8 — Highlight Extraction & Clips**
 - [ ] **Milestone 9 — SaaS Capabilities**
